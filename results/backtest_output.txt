@@ -1,0 +1,13 @@
+data: 179 perps, candles 2026-05-10 -> 2026-12-04 14:00 UTC; 859 shock signals (z>=3.0, |move| 4%-8%, ranks 26-80)
+taker, hold 24h, no stop: trades 527 (of 859 signals), mean +80 bps, t +1.30, hit 57 %, total $42,190, $210/day, Sharpe 2.2, maxDD $-15,923, fees $4,743, +days 97/201, stops 0
+taker, hold 48h, no stop: trades 448 (of 859 signals), mean +120 bps, t +1.62, hit 62 %, total $53,888, $268/day, Sharpe 2.3, maxDD $-19,194, fees $4,032, +days 96/201, stops 0
+taker, hold 24h, stop 6%: trades 602 (of 859 signals), mean +80 bps, t +1.46, hit 53 %, total $47,998, $239/day, Sharpe 2.6, maxDD $-12,554, fees $5,418, +days 96/201, stops 188
+maker-at-close, hold 24h: trades 506 (of 859 signals), mean +77 bps, t +1.22, hit 57 %, total $39,123, $195/day, Sharpe 2.1, maxDD $-16,995, fees $3,036, +days 94/201, stops 0
+taker, hold 24h, max 5 positions: trades 420 (of 859 signals), mean +100 bps, t +1.59, hit 58 %, total $42,172, $210/day, Sharpe 2.5, maxDD $-12,723, fees $3,780, +days 97/201, stops 0
+taker, hold 24h, fees x2: trades 527 (of 859 signals), mean +71 bps, t +1.15, hit 57 %, total $37,447, $186/day, Sharpe 1.9, maxDD $-17,372, fees $9,486, +days 96/201, stops 0
+taker, hold 24h, no stop | before 2026-11-13: trades 465 (of 746 signals), mean +86 bps, t +1.29, hit 58 %, total $39,854, $224/day, Sharpe 2.4, maxDD $-15,923, fees $4,185, +days 87/178, stops 0
+taker, hold 24h, no stop | from 2026-11-13: trades 62 (of 113 signals), mean +38 bps, t +0.23, hit 53 %, total $2,337, $106/day, Sharpe 0.8, maxDD $-7,203, fees $558, +days 10/22, stops 0
+maker-at-close, hold 24h | before 2026-11-13: trades 444 (of 746 signals), mean +82 bps, t +1.21, hit 57 %, total $36,580, $206/day, Sharpe 2.3, maxDD $-16,995, fees $2,664, +days 84/178, stops 0
+maker-at-close, hold 24h | from 2026-11-13: trades 62 (of 113 signals), mean +41 bps, t +0.25, hit 53 %, total $2,543, $116/day, Sharpe 0.9, maxDD $-7,199, fees $372, +days 10/22, stops 0
+taker, hold 24h, stop 6% | before 2026-11-13: trades 524 (of 746 signals), mean +102 bps, t +1.75, hit 54 %, total $53,439, $302/day, Sharpe 3.5, maxDD $-12,554, fees $4,716, +days 88/177, stops 160
+taker, hold 24h, stop 6% | from 2026-11-13: trades 78 (of 113 signals), mean -70 bps, t -0.47, hit 45 %, total $-5,441, $-247/day, Sharpe -2.0, maxDD $-12,439, fees $702, +days 8/22, stops 28

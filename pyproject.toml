@@ -1,0 +1,10 @@
+[project]
+name = "shockfade"
+version = "0.1.0"
+description = "Rules-based perp reversal strategy on hourly candles, with an AI risk-officer layer, scoped for Solana perps"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
