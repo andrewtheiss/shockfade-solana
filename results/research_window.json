@@ -67,6 +67,28 @@
       "sell_trades": 109,
       "sell_mean_bps": 27.9951488022743
     },
+    "taker, hold 24h, stop 10% (the runner's disaster stop)": {
+      "label": "taker, hold 24h, stop 10% (the runner's disaster stop)",
+      "n_events": 328,
+      "n_trades": 199,
+      "mean_bps": 183.0382115544195,
+      "t_stat": 1.2776804383698361,
+      "hit": 0.6432160804020101,
+      "days_with_trades": 52,
+      "total_pnl": 36424.60409932949,
+      "pnl_per_day": 617.3661711750759,
+      "sharpe": 5.519092459982594,
+      "max_drawdown": -7093.350860091803,
+      "fees": 1791.0,
+      "positive_days": 31,
+      "calendar_days": 59,
+      "stops": 26,
+      "avg_exposure": 31553.67231638418,
+      "buy_trades": 99,
+      "buy_mean_bps": 311.89483589845327,
+      "sell_trades": 100,
+      "sell_mean_bps": 55.47015345382606
+    },
     "maker-at-close, hold 24h": {
       "label": "maker-at-close, hold 24h",
       "n_events": 328,

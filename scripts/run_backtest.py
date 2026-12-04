@@ -51,6 +51,7 @@ def main() -> None:
         "taker, hold 24h, no stop": ExecParams(),
         "taker, hold 48h, no stop": ExecParams(hold_h=48),
         "taker, hold 24h, stop 6%": ExecParams(stop=0.06),
+        "taker, hold 24h, stop 10% (the runner's disaster stop)": ExecParams(stop=0.10),
         "maker-at-close, hold 24h": ExecParams(entry="rest"),
         "taker, hold 24h, max 5 positions": ExecParams(max_positions=5),
         "taker, hold 24h, fees x2": ExecParams(taker_bps=9.0),
@@ -64,7 +65,12 @@ def main() -> None:
     if args.split:
         cut = ms(args.split)
         out["split"] = {"date": args.split, "variants": {}}
-        for name in ("taker, hold 24h, no stop", "maker-at-close, hold 24h", "taker, hold 24h, stop 6%"):
+        for name in (
+            "taker, hold 24h, no stop",
+            "maker-at-close, hold 24h",
+            "taker, hold 24h, stop 6%",
+            "taker, hold 24h, stop 10% (the runner's disaster stop)",
+        ):
             x = variants[name]
             a, _ = run(series, p, x, start_ms=start, end_ms=cut, label=f"{name} | before {args.split}", shocks=shocks)
             b, _ = run(series, p, x, start_ms=cut, label=f"{name} | from {args.split}", shocks=shocks)

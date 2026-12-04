@@ -104,3 +104,43 @@ def test_portfolio_caps_positions():
 def test_day_clustered_t_basic():
     m, t, n = day_clustered_t([10.0, 20.0, 30.0, 40.0], [1, 1, 2, 2])
     assert m == 25.0 and n == 2
+
+
+def test_no_lookahead_signal_ignores_future():
+    """Truncating the series right after the shock candle must not change the detected signal."""
+    series = universe()
+    full = detect_shocks(series, Params())
+    cut = {c: cs[:302] for c, cs in series.items()}
+    short = detect_shocks(cut, Params())
+    assert [(s.coin, s.idx, round(s.z, 9), s.rank) for s in short] == [(s.coin, s.idx, round(s.z, 9), s.rank) for s in full]
+
+
+def test_gap_in_series_blocks_event():
+    series = universe()
+    cs = series["C40"]
+    # drop one hour inside the 24 h hold window
+    series["C40"] = cs[:310] + cs[311:]
+    s = detect_shocks(series, Params())[0]
+    assert simulate_event(s, series["C40"], ExecParams()) is None
+
+
+def test_fee_and_pnl_accounting_consistent():
+    series = universe()
+    rep, trades = run(series, Params(), ExecParams())
+    assert rep.n_trades == len(trades) == 1
+    assert abs(rep.fees - 10_000 * 9 / 1e4) < 1e-9
+    gross = trades[0].pnl + rep.fees
+    assert abs(gross - 10_000 * (trades[0].ret_bps + 9) / 1e4) < 1e-6
+
+
+def test_maker_fills_only_if_next_candle_trades_through():
+    series = universe()
+    s = detect_shocks(series, Params())[0]
+    cs = series["C40"]
+    # the planted rebound starts above the shock close, so a resting buy at the close never fills
+    assert simulate_event(s, cs, ExecParams(entry="rest")) is None
+    nxt = cs[301]
+    cs[301] = Candle(nxt.t, nxt.o, nxt.h, nxt.l - 0.5, nxt.c, nxt.nv)  # wick through the resting price
+    tr = simulate_event(s, cs, ExecParams(entry="rest"))
+    assert tr is not None and tr.entry_px == cs[300].c
+    assert abs((tr.ret_bps) - (1e4 * (cs[324].c / cs[300].c - 1) - 6.0)) < 1e-6  # maker 1.5 + taker 4.5

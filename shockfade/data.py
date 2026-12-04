@@ -121,6 +121,24 @@ def fetch_candles(
     return parse_candles(rows, now_ms=now_ms)
 
 
+def fetch_candles_since(
+    coin: str,
+    *,
+    start_ms: int,
+    now_ms: int | None = None,
+    pacer: WeightPacer | None = None,
+) -> list[Candle]:
+    """Closed hourly candles opening at or after `start_ms` (incremental refresh)."""
+    now_ms = now_ms or int(time.time() * 1000)
+    n = max(1, min(MAX_CANDLES, (now_ms - start_ms) // HOUR_MS + 1))
+    if pacer:
+        pacer.wait(20 + n // 60)
+    rows = post_info(
+        {"type": "candleSnapshot", "req": {"coin": coin, "interval": "1h", "startTime": start_ms, "endTime": now_ms}}
+    )
+    return parse_candles(rows, now_ms=now_ms)
+
+
 def save_candles(path: Path, series: dict[str, list[Candle]]) -> None:
     payload = {
         coin: [[c.t, c.o, c.h, c.l, c.c, c.nv] for c in cs] for coin, cs in series.items()

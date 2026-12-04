@@ -56,6 +56,8 @@ def simulate_event(
     i, d = s.idx, s.direction
     if i + 1 >= len(cs) or i + x.hold_h >= len(cs):
         return None  # not enough future data to resolve this event
+    if cs[i + x.hold_h].t - cs[i].t != x.hold_h * HOUR_MS:
+        return None  # a gap in the hourly series: positional indexing would no longer mean "hold_h hours"
     nxt = cs[i + 1]
     if x.entry == "take":
         entry_px, fee_bps, t_entry = nxt.o, 2 * x.taker_bps, nxt.t
@@ -66,7 +68,7 @@ def simulate_event(
             return None
     exit_i, reason = i + x.hold_h, "time"
     if x.stop:
-        for j in range(i + 1, i + x.hold_h + 1):
+        for j in range(i + 1, i + x.hold_h):  # the final bar is the time exit itself
             if d * (cs[j].c / entry_px - 1.0) <= -x.stop:
                 exit_i, reason = j, "stop"
                 break
@@ -162,7 +164,8 @@ def run(
     rep.hit = sum(1 for v in vals if v > 0) / len(vals)
     rep.stops = sum(1 for t in taken if t.reason == "stop")
     rep.total_pnl = sum(t.pnl for t in taken)
-    rep.fees = sum(x.notional * (2 * x.taker_bps if x.entry == "take" else x.maker_bps + x.taker_bps) / 1e4 for _ in taken)
+    fee_bps = 2 * x.taker_bps if x.entry == "take" else x.maker_bps + x.taker_bps
+    rep.fees = len(taken) * x.notional * fee_bps / 1e4
 
     # daily series over the whole calendar span, PnL booked on the exit day, flat days count as zero
     d0 = min(t.t_entry for t in taken) // DAY_MS

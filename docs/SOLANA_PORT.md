@@ -1,35 +1,49 @@
-# Porting ShockFade to Solana (scope, not yet built)
+# Porting ShockFade to Solana: status
 
 ## Venue choice (checked 2026-12-04)
 
 | venue | fit | notes |
 |---|---|---|
-| **Pacifica** | best | 80 perps listed (incl. many mid-caps the strategy trades: PENGU, kBONK, MON, ZRO, STRK, VIRTUAL, JUP, ...), `GET /kline?interval=1h`, signed REST orders (`create_market`, with TP/SL), mainnet + testnet, builder codes. Docs: docs.pacifica.fi |
-| Flash Trade v2 | possible | REST + WS, no API key, server-built *unsigned* Solana transactions you sign and submit; fewer markets, pool-based |
-| Jupiter Perps | poor | few majors, API "work in progress" |
+| **Pacifica** | chosen | 80 perps on mainnet (89 markets on testnet), many of the mid-caps the strategy trades; hourly candles; signed REST orders with TP/SL; agent wallets; testnet. Docs: https://docs.pacifica.fi/api-documentation/api |
+| Flash Trade v2 | possible | REST + WS, unsigned transactions you sign; fewer markets |
+| Jupiter Perps | poor | few majors, API marked work-in-progress |
 | Drift / Velocity | no | Drift paused after the April 2026 exploit; successor Velocity had new accounts and deposits disabled as of 2026-11-26 |
 
-## Minimal adapter (the whole port)
+## What is built (all in `shockfade/venues/` and `shockfade/runner.py`)
 
-1. `shockfade/venues/pacifica.py` already reads markets and 1h candles. Add `PacificaTrader`:
-   * `open(symbol, side, usd)` → `POST /orders/create_market` with `slippage_percent`, optional `stop_loss`
-   * `close(symbol)` → reduce-only market order
-   * `positions()` / `balance()` → reconcile against the venue on every cycle (venue is the source of truth)
-   * signing per Pacifica's scheme: compact, key-sorted JSON of `{timestamp, expiry_window, type, data}`, Ed25519
-     with a Solana keypair, base58 signature. Use an **agent wallet** with trade-only rights; never the main key.
-2. `shockfade/runner.py`: every hour at HH:00:30 UTC → pull the latest candles of the tradable universe →
-   `latest_shocks` → size (fixed USD, venue min order size) → open; close positions at +24 h.
-3. Universe: use the signal on Pacifica's *own* candles for ranks/z (its volume is a fraction of Hyperliquid's,
-   so ranks and z-scores must be recomputed locally), or keep Hyperliquid as the signal source and Pacifica as the
-   execution venue. The second is faster to ship; the first is cleaner. Decide before building.
-4. Safety: testnet first; hard caps (max positions, max USD per position, daily loss halt); kill file; dry-run flag.
+| piece | status |
+|---|---|
+| Market data: `/info`, `/info/prices`, `/kline` | built; exercised against testnet (read-only) |
+| Account reads: `/account`, `/positions`, `/orders` | built; exercised against testnet for a public address |
+| Signing (Ed25519, canonical JSON, agent wallet) | built; reproduces the docs' example message byte for byte; sign/verify tested |
+| Market order with attached stop / take-profit | built; dry-run verified for real testnet market specs |
+| Reduce-only close, position TP/SL, leverage | built; unit-tested with mocked HTTP |
+| Hourly runner, state, idempotency, halts | built; unit-tested; dry-run cycle run against live reads |
+| **Placing a real order (testnet or mainnet)** | **never done** — needs a wallet; see below |
 
-## What would make it a credible *hackathon* entry (the judging brief is real, on-chain usage)
+## Shake-down performed (2026-12-05, `results/testnet_shakedown_output.txt`)
+Read-only calls to `https://test-api.pacifica.fi/api/v1` (89 markets parsed, prices, 1h candles, account and positions
+for the public example address from Pacifica's docs). Five orders (SOL, ETH, PENGU, kBONK, ZRO) built and signed with a
+fixed, public, worthless demo key and verified locally; one historical signal replayed through the runner in
+dry-run. Zero POSTs were sent. Not verified: that the venue *accepts* these signatures and payloads, since that
+needs a real account. Note testnet prices are synthetic (e.g. SOL ~63) and differ from mainnet.
 
-* A funded wallet trading small size on mainnet from the first days, with the wallet address public and a
-  dashboard (positions, P&L, every signal and every order) read from the venue.
-* A short demo: scanner → verdict → on-chain order → close.
-* Honest framing of the backtest (see README) rather than headline P&L.
+## What is needed to place a testnet trade
+1. A Solana wallet for the main account, registered on Pacifica testnet, with test collateral. The account page I
+   queried showed a 100,000 test-USD balance, but how a new testnet account is funded is not documented in the pages
+   I could read (the testnet guide is a link to a design file); check the Pacifica app or Discord.
+2. A trade-only **agent wallet** bound to that account (https://app.pacifica.fi/apikey, or the SDK's
+   `api_agent_keys.py` bind flow). Save its keypair file outside the repo.
+3. `.env`: `PACIFICA_ACCOUNT` (main public key), `PACIFICA_AGENT_KEYPAIR_PATH`, `SHOCKFADE_LIVE=1`.
+4. `python scripts/run_live.py --once --live`. First check one order by hand with `PacificaTrader` and a tiny size.
 
-Estimated effort: adapter + runner + testnet shake-down ≈ 1.5–2 days; dashboard ≈ 1 day. Deadline in this brief:
-Tue 8 Dec 2026, 4:00 pm ET = Wed 9 Dec, 5:00 am Manila.
+## What is needed for a small mainnet run
+Everything above on mainnet, a deliberately small funded account (default sizing is $20 per position, max 3 positions,
+daily-loss halt $30), `PACIFICA_API_URL=https://api.pacifica.fi/api/v1` and `SHOCKFADE_I_UNDERSTAND_MAINNET=1`.
+Run the loop (`--loop`) on an always-on machine; the first cycle pulls ~25 minutes of candle history.
+
+## Open items before relying on it
+* Entry timing: the runner acts ~6 minutes after the hour (after the candle refresh), the backtest at the open.
+* Pacifica order-book depth and slippage on mid-caps are untested; `slippage_percent` defaults to 0.5.
+* A dashboard (positions, every signal, every order) reading from the venue has not been built.
+* Deadline for the hackathon brief: Tue 8 Dec 2026, 4:00 pm ET = Wed 9 Dec, 5:00 am Manila.

@@ -1,35 +1,45 @@
 # Architecture
 
 ```
-                public venue data (no key)
- Hyperliquid info API  ──►  shockfade/data.py       hourly candles, weight-paced pull, JSON cache
-                                   │
-                                   ▼
-                          shockfade/signal.py       rolling volume z-score, point-in-time daily ranks,
-                                   │                shock filter (z, |move|, rank band, side)
-                     ┌─────────────┴──────────────┐
-                     ▼                            ▼
-          shockfade/backtest.py          scripts/scan_now.py
-          event + portfolio sim           live read-only scanner
-          (fees, caps, stops, splits)     (latest closed hour)
-                     │
-                     ▼
-          scripts/run_backtest.py ──► results/summary.json
+ Hyperliquid public info API (no key)                       Pacifica REST (testnet / mainnet)
+        │ hourly candles, all perps                              ▲ GET /info, /info/prices, /account, /positions
+        ▼                                                        │ POST /orders/create_market, /positions/tpsl,
+ shockfade/data.py ─► live_data.py (rolling cache)               │      /account/leverage   (signed, dry-run by default)
+        │                                                        │
+        ▼                                                        │
+ shockfade/signal.py  rolling z, daily ranks, shock filter       │
+        │                                                        │
+   ┌────┴───────────────────────┐                  shockfade/venues/pacifica.py  client + trader
+   ▼                            ▼                                ▲   uses
+ backtest.py               runner.py  ──────────────────────────┘   venues/signing.py (Ed25519, agent wallet)
+ (event + portfolio sim)   one hourly cycle
+   │                            │
+   ▼                            ▼
+ results/*.txt           state/state.json, state/orders.jsonl (git-ignored)
 ```
 
-* **Signal** is pure: a function of closed candles only. The same `detect_shocks` is used by the backtest
-  and the live scanner, so what is tested is what would trade.
-* **Backtest** books each signal as a trade with an explicit, simple fill model (see the module docstring),
-  then applies a portfolio layer: fixed notional, one position per coin, max concurrent positions.
-* **Venue adapter (not in this repo yet)** would sit after the signal: `open(symbol, side, notional)` and
-  `close(symbol)`. See `SOLANA_PORT.md`.
+## Modules
 
-Design choices worth knowing:
+* `signal.py` — pure function of closed candles. Used unchanged by the backtest, the scanner and the runner, so what
+  is tested is what trades. Guards against gaps in the hourly series (a missing hour invalidates the baseline window
+  or the event instead of silently shifting the index).
+* `backtest.py` — explicit fill model (see docstring): taker at next open, or maker at the shock close if the next
+  candle trades through; optional stop on hourly closes; portfolio layer with one position per coin and a cap.
+* `venues/signing.py` — implements Pacifica's documented recipe exactly (canonical sorted compact JSON of
+  `{type, timestamp, expiry_window, data}`, Ed25519, base58). `account` is the main wallet's public key; the agent
+  key signs and its public key goes in `agent_wallet`. A test reproduces the docs' example message byte for byte.
+* `venues/pacifica.py` — `PacificaClient` (reads, injectable HTTP transport) and `PacificaTrader` (order building from
+  a USD notional, lot/tick rounding, size caps, local signature self-check before anything is sent, dry-run flag).
+* `runner.py` — one cycle: read venue positions (source of truth) → time exits → freshness check on the signal data →
+  entries with idempotency (a signal is acted on once) → state/log. Halts: kill file, daily-loss limit (entries only).
 
-1. Hourly bars, 24 h hold. At this horizon fees (about 9 bps round trip as taker) are small against the
-   targeted move, which is why the strategy is not a latency game and can be run from a laptop.
-2. Ranks are recomputed once per UTC day from the 168 h before the day starts, so a coin cannot enter the
-   band because of the shock being tested.
-3. Moves of 8 % or more are skipped on purpose: they are usually news, listings or delistings.
-4. No parameter in this repo was fitted by the code here; the thresholds are the ones the original research
-   chose in-sample. Treat out-of-sample results (`results/`) as the honest number.
+## Design choices
+
+1. Hourly bars and a 24 h hold: fees (~9 bps round trip) are small against the targeted move, so this is not a
+   latency game; a laptop can run it.
+2. Ranks are computed at the UTC day start from the 168 h before it; moves ≥ 8 % are skipped.
+3. Signal data from Hyperliquid, execution on Pacifica: Hyperliquid has the deep history and the whole-universe
+   volume ranking the signal needs; Pacifica has the Solana liquidity. Computing the signal from Pacifica's own
+   candles would change ranks and z-scores (its volume is a fraction of Hyperliquid's) and is not done.
+4. No parameter in this repo is fitted by the code here; thresholds are inherited from the earlier study, which
+   chose them in-sample. Out-of-sample results are in `results/`.

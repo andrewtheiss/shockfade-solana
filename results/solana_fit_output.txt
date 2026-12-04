@@ -1,0 +1,5 @@
+Pacifica lists 80 perps; Hyperliquid universe in file: 179 coins; overlap 52
+signals on Pacifica-listed coins: 353/859 (41%); of taken trades: 40%
+all HL signals: trades 527 (of 859 signals), mean +80 bps, t +1.30, hit 57 %, total $42,190, $210/day, Sharpe 2.2, maxDD $-15,923, fees $4,743, +days 97/201, stops 0
+signals on Pacifica-listed coins: trades 254 (of 353 signals), mean +93 bps, t +1.40, hit 57 %, total $23,585, $117/day, Sharpe 2.0, maxDD $-12,656, fees $2,286, +days 65/201, stops 0
+most frequent tradable coins: [('CHIP', 22), ('BCH', 13), ('TRUMP', 13), ('PENGU', 13), ('MON', 13), ('ICP', 11), ('JUP', 11), ('ZRO', 10), ('LDO', 9), ('STRK', 9), ('VIRTUAL', 8), ('kBONK', 8)]

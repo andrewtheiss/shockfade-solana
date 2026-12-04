@@ -77,7 +77,8 @@ def rank_tables(series: dict[str, list[Candle]], p: Params) -> dict[int, dict[st
         vols: dict[str, float] = {}
         for coin in series:
             k = int(np.searchsorted(ts[coin], start, side="left"))  # candles opening before `start`
-            if k >= p.rank_window_h:
+            if k >= p.rank_window_h and ts[coin][k - p.rank_window_h] == start - p.rank_window_h * HOUR_MS:
+                # a full, gap-free window: the 168 hours that end exactly at the day start
                 vols[coin] = float(nv[coin][k - p.rank_window_h : k].sum())
         order = sorted(vols, key=lambda c: -vols[c])
         out[day] = {c: r + 1 for r, c in enumerate(order)}
@@ -92,10 +93,12 @@ def detect_shocks(series: dict[str, list[Candle]], p: Params = Params()) -> list
             continue
         nv = np.array([c.nv for c in cs])
         cl = np.array([c.c for c in cs])
+        tt = np.array([c.t for c in cs])
         z = rolling_z(nv, p.baseline_h)
         for i in np.flatnonzero(z >= p.z_min):
             i = int(i)
-            if i < 1:
+            # candle i-1 must be the previous hour and the baseline must span exactly baseline_h hours
+            if i < 1 or tt[i] - tt[i - 1] != HOUR_MS or tt[i] - tt[i - p.baseline_h] != p.baseline_h * HOUR_MS:
                 continue
             r0 = cl[i] / cl[i - 1] - 1.0
             if not (p.move_min <= abs(r0) < p.move_max):

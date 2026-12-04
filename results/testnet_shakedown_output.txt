@@ -1,0 +1,14 @@
+[read] /info: 89 markets parsed; sample Market(symbol='DOGE', tick_size=Decimal('0.00001'), lot_size=Decimal('1'), min_order_size=Decimal('10'), max_order_size=Decimal('1000000'), max_leverage=15, isolated_only=False, instrument_type='perpetual')
+[read] /info/prices: 88 symbols; SOL mark 63.022318
+[read] /kline 1h SOL: 24 closed candles
+[read] /account (public docs address): equity 100000.897503, positions 0
+[read] /positions: []
+[build] SOL: lot 0.01 tick 0.01 -> amount 0.31 stop 56.72 (mark 63.022318); signature verifies locally
+[build] ETH: lot 0.0001 tick 0.1 -> amount 0.0128 stop 1402.9 (mark 1558.843479); signature verifies locally
+[build] PENGU: lot 1 tick 0.000001 -> amount 5260 stop 0.003421 (mark 0.003802); signature verifies locally
+[build] kBONK: lot 1 tick 0.000001 -> amount 10198 stop 0.001764 (mark 0.001961); signature verifies locally
+[build] ZRO: lot 0.1 tick 0.0001 -> amount 23.9 stop 0.7526 (mark 0.836256); signature verifies locally
+[build] 5 orders built + signed + verified; POSTs sent: 0
+[sample signed message] {"data":{"amount":"23.9","client_order_id":"e6d3aad4-dcde-4fa0-8ef0-dbb6b2ae7e8d","reduce_only":false,"side":"bid","slippage_percent":"0.5","stop_loss":{"stop_price":"0.7526","trigger_price_type":"mark_price"},"symbol":"ZRO"},"expiry_window":5000,"timestamp":1796411643298,"type":"create_market_order"}
+[replay] signal STRK buy (move -4.5%, z 4.1) -> opened=['STRK'] skipped=[] notes=[]
+[replay] log lines: 2; POSTs sent: 0 (dry-run)
