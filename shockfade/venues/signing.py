@@ -98,7 +98,7 @@ class AgentSigner:
     signs as the account itself -- only use that for a throwaway testnet account."""
 
     account: str
-    key: Ed25519PrivateKey = field(repr=False)  # private half; never printed
+    key: Ed25519PrivateKey = field(repr=False)  # private half; never printed  # gitleaks:allow (a type annotation, not a secret)
     uses_agent: bool = True
 
     @classmethod

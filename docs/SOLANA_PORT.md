@@ -47,3 +47,20 @@ Run the loop (`--loop`) on an always-on machine; the first cycle pulls ~25 minut
 * Pacifica order-book depth and slippage on mid-caps are untested; `slippage_percent` defaults to 0.5.
 * A dashboard (positions, every signal, every order) reading from the venue has not been built.
 * Deadline for the hackathon brief: Tue 8 Dec 2026, 4:00 pm ET = Wed 9 Dec, 5:00 am Manila.
+
+## Testnet funding and proof run (Pacifica on Solana devnet)
+The Pacifica testnet is Solana **devnet** (REST `https://test-api.pacifica.fi/api/v1`). Everything below is scripted
+and uses a throwaway wallet whose key lives outside the repo (default `/home/box/secrets/pacifica-testnet/`).
+
+1. **Devnet SOL** (fees and rent, about 0.05 SOL is plenty). The public RPC `requestAirdrop` is closed (HTTP 410) and
+   https://faucet.solana.com needs a GitHub sign-in, so this one step is manual: send SOL to the main wallet address.
+2. **Mock USDP**: `python scripts/testnet_fund.py mint 5000` calls Pacifica's devnet program `mint_test_usdc`
+   (program `peRPsYCcB1J9jvrs29jiGdjkytxs8uHLmSPLKKP9ptm`, mint `USDPqRbLidFGufty2s3oizmDEKdqx7ePTqzDMbf5ZKM`), the
+   same instruction as the Faucet page of test-app.pacifica.fi.
+3. **Collateral**: `python scripts/testnet_fund.py deposit 5000` calls the program's `deposit`; Pacifica credits the account.
+4. **Agent wallet**: `POST /agent/bind` signed by the main wallet binds the trade-only agent key (done by the e2e script).
+5. **Proof**: `python scripts/testnet_e2e.py` does 2-4 and then places one minimal agent-signed BTC order and closes it,
+   appending order ids and explorer links to `results/testnet_run.md`.
+6. **Hourly**: `scripts/testnet_runner.sh start|stop|status` loops `run_live.py --live` on testnet, logging outside the repo.
+
+`testnet_fund.py` and `testnet_e2e.py` need `pip install solders`; they refuse any non-devnet RPC and any mainnet URL.
