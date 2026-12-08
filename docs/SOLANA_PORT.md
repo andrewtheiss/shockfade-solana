@@ -19,7 +19,7 @@
 | Market order with attached stop / take-profit | built; dry-run verified for real testnet market specs |
 | Reduce-only close, position TP/SL, leverage | built; unit-tested with mocked HTTP |
 | Hourly runner, state, idempotency, halts | built; unit-tested; dry-run cycle run against live reads |
-| **Placing a real order (testnet or mainnet)** | **never done** — needs a wallet; see below |
+| **Placing a real order on mainnet** | **done 2026-12-08** with real funds: deposit, agent bind, BTC open + reduce-only close, hourly runner live — [results/mainnet_run.md](../results/mainnet_run.md) |
 
 ## Shake-down performed (2026-12-05, `results/testnet_shakedown_output.txt`)
 Read-only calls to `https://test-api.pacifica.fi/api/v1` (89 markets parsed, prices, 1h candles, account and positions
@@ -37,10 +37,17 @@ needs a real account. Note testnet prices are synthetic (e.g. SOL ~63) and diffe
 3. `.env`: `PACIFICA_ACCOUNT` (main public key), `PACIFICA_AGENT_KEYPAIR_PATH`, `SHOCKFADE_LIVE=1`.
 4. `python scripts/run_live.py --once --live`. First check one order by hand with `PacificaTrader` and a tiny size.
 
-## What is needed for a small mainnet run
+## Small mainnet run (done — see results/mainnet_run.md)
 Everything above on mainnet, a deliberately small funded account (default sizing is $20 per position, max 3 positions,
 daily-loss halt $30), `PACIFICA_API_URL=https://api.pacifica.fi/api/v1` and `SHOCKFADE_I_UNDERSTAND_MAINNET=1`.
 Run the loop (`--loop`) on an always-on machine; the first cycle pulls ~25 minutes of candle history.
+
+Mainnet deposit path (`scripts/mainnet_fund.py`): Anchor `deposit(u64)` on program `PCFA5iYgmqK6MqPhWNKg7Yv7auX7VZ4Cx7T1eJyrAMH`,
+central state `9Gdmhq4Gv1LnNMp7aiS1HSVd7pNnXNMsbuXALCQRmGjY`, vault `72R843XwZxqWhsJceARQQTTbYtWy6Zw9et2YV4FpRHTa`
+(a USDC token account owned by the central state), USDC mint `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`; same account
+order as the devnet path and as Pacifica's python-sdk `rest/deposit.py`. Minimum deposit 10 USDC. `scripts/mainnet_proof.py`
+binds the agent (POST `/agent/bind`, main-key signed) and does one tiny agent-signed BTC open + reduce-only close.
+`scripts/live_runner.sh` is the network-agnostic hourly loop (`testnet_runner.sh` is an alias).
 
 ## Open items before relying on it
 * Entry timing: the runner acts ~6 minutes after the hour (after the candle refresh), the backtest at the open.

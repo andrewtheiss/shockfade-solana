@@ -13,10 +13,10 @@ rule; there is no model in the loop at run time.
 | | |
 |---|---|
 | Signal + backtest + scanner | working, tested, reproducible from public data with no keys |
-| Pacifica trader: signed orders (agent wallet), TP/SL, close, positions | built; **verified only offline against the documented signing example, with mocked HTTP, and by read-only/dry-run calls to testnet** |
+| Pacifica trader: signed orders (agent wallet), TP/SL, close, positions | built; tested offline (docs signing example, mocked HTTP) **and on mainnet with real funds** ([results/mainnet_run.md](results/mainnet_run.md)) |
 | Hourly runner (`scripts/run_live.py`) | built; **dry-run by default**; live requires `--live` *and* `SHOCKFADE_LIVE=1`; mainnet needs a third switch |
-| Any order actually placed on Pacifica (testnet or mainnet) | **none yet** — no wallet has been created or used (see "What a first trade needs") |
-| On-chain users / volume / fees | **none** — nothing here claims any |
+| Real orders on Pacifica **mainnet** | **done 2026-12-08**: 49.55 USDC deposited on-chain, agent bound, BTC open + reduce-only close filled (order ids 15571660075 / 15571661101, net -0.0127 USDC). Hourly runner live at $20/position, max 3. Evidence: [results/mainnet_run.md](results/mainnet_run.md) |
+| On-chain users / volume / fees | one account (the author's); volume so far is the proof round trip plus whatever the runner trades |
 
 `pytest -q` runs 41 tests offline (signing, order building, runner, signal, backtest).
 
@@ -88,13 +88,16 @@ Re-run: `python scripts/pull_candles.py && python scripts/run_backtest.py --spli
 5. **Disaster stop attached to every entry; reduce-only closes** sized from the venue's reported position.
 6. **Venue is the source of truth:** positions the runner did not open are never touched; a daily-loss halt and a kill file block new entries (exits always run).
 
-## What a first trade needs (not done — no wallet was created or used)
+## Running it yourself
 
 *Testnet:* a Solana wallet (main account) with a Pacifica testnet account and test collateral, a trade-only agent
 wallet bound to it (create at app.pacifica.fi/apikey), and `.env` filled with `PACIFICA_ACCOUNT`,
 `PACIFICA_AGENT_KEYPAIR_PATH`, `SHOCKFADE_LIVE=1`; then `python scripts/run_live.py --once --live`.
-*Small mainnet run:* the same on mainnet with a deliberately small funded account, plus
-`PACIFICA_API_URL=https://api.pacifica.fi/api/v1` and `SHOCKFADE_I_UNDERSTAND_MAINNET=1`.
+*Small mainnet run (what was done, see [results/mainnet_run.md](results/mainnet_run.md)):*
+`SHOCKFADE_I_UNDERSTAND_MAINNET=1 PACIFICA_MAIN_KEYPAIR_PATH=... python scripts/mainnet_fund.py deposit 49.55` (on-chain USDC deposit,
+min 10), `SHOCKFADE_I_UNDERSTAND_MAINNET=1 PACIFICA_SECRETS_DIR=... python scripts/mainnet_proof.py` (bind agent, tiny BTC open/close),
+then `.env` with `PACIFICA_API_URL=https://api.pacifica.fi/api/v1`, `SHOCKFADE_LIVE=1`, `SHOCKFADE_I_UNDERSTAND_MAINNET=1` and
+`scripts/live_runner.sh start|stop|status` (hourly loop; `touch $SHOCKFADE_STATE_DIR/KILL` blocks new entries).
 
 ## Quick start
 
@@ -118,7 +121,7 @@ shockfade/data.py, live_data.py Hyperliquid public candles; rolling cache for th
 shockfade/venues/signing.py     Pacifica Ed25519 signing, agent wallet, key loading
 shockfade/venues/pacifica.py    REST client + trader (market order, TP/SL, close, leverage, positions)
 shockfade/runner.py             one hourly cycle: venue truth -> exits -> fresh-data check -> entries
-scripts/                        pull_candles, run_backtest, solana_fit, scan_now, testnet_shakedown, run_live
+scripts/                        pull_candles, run_backtest, solana_fit, scan_now, testnet_*, mainnet_fund, mainnet_proof, run_live, live_runner.sh
 tests/                          41 tests (mocked HTTP; docs signing example reproduced byte for byte)
 results/                        real outputs quoted above
 ```

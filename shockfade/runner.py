@@ -80,6 +80,9 @@ class Config:
             max_usd=Decimal(e("SHOCKFADE_MAX_USD", "50")),
             daily_loss_halt_usd=Decimal(e("SHOCKFADE_DAILY_LOSS_HALT_USD", "30")),
         )
+        sd = e("SHOCKFADE_STATE_DIR")  # optional: keep testnet and mainnet state apart
+        if sd:
+            c.state_path, c.kill_file, c.log_path = f"{sd}/state.json", f"{sd}/KILL", f"{sd}/orders.jsonl"
         stop = e("SHOCKFADE_STOP_LOSS_PCT", "0.10")
         c.stop_loss_pct = Decimal(stop) if stop and Decimal(stop) > 0 else None
         c.live = live_flag and e("SHOCKFADE_LIVE") == "1"

@@ -57,10 +57,16 @@ def main() -> None:
 
     while True:
         series_provider = lambda now_ms: refresh(Path(cfg.candle_cache), now_ms)  # noqa: E731
-        rep = run_once(cfg, client, trader, series_provider)
-        print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC opened={rep.opened} closed={rep.closed} skipped={rep.skipped}", flush=True)
-        for n in rep.notes:
-            print("  note:", n)
+        try:
+            rep = run_once(cfg, client, trader, series_provider)
+        except Exception as exc:  # transient network errors must not kill the hourly loop
+            if not args.loop:
+                raise
+            print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC cycle failed, retrying next hour: {exc!r}", flush=True)
+        else:
+            print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} UTC opened={rep.opened} closed={rep.closed} skipped={rep.skipped}", flush=True)
+            for n in rep.notes:
+                print("  note:", n)
         if not args.loop:
             break
         now = time.time()
