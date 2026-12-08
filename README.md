@@ -1,6 +1,8 @@
 # ShockFade — a rules-based perps reversal bot with a Pacifica (Solana) execution adapter
 
 > Submission to **Solana: Perps and Prediction Markets** (Trading → *bots and agents*).
+>
+> **Judges: start with [SUBMISSION.md](SUBMISSION.md)** — pitch, backtest proof with numbers, and the live mainnet evidence.
 
 Perp markets overreact. When a mid-liquidity coin prints a violent hour — volume several standard deviations
 above normal and a 4–8 % move — the move often partly reverses over the next day. ShockFade finds those hours
