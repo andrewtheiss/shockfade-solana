@@ -75,6 +75,7 @@ class Market:
     max_leverage: int
     isolated_only: bool
     instrument_type: str
+    execution_modes: tuple[str, ...] | None = None
 
     @classmethod
     def from_info(cls, row: dict[str, Any]) -> Market:
@@ -87,6 +88,7 @@ class Market:
             max_leverage=int(row.get("max_leverage", 1)),
             isolated_only=bool(row.get("isolated_only", False)),
             instrument_type=row.get("instrument_type", "perpetual"),
+            execution_modes=tuple(row["execution_modes"]) if row.get("execution_modes") else None,
         )
 
 
@@ -157,6 +159,10 @@ class PacificaClient:
 
     def prices(self) -> dict[str, dict[str, Any]]:
         return {p["symbol"]: p for p in self.get("/info/prices")}
+
+    def book(self, symbol: str) -> dict[str, Any]:
+        """Top-of-book snapshot: {"s": symbol, "l": [bids, asks]}, each level {"p": price, "a": amount, "n": orders}."""
+        return self.get("/book", symbol=symbol)
 
     def candles_1h(self, symbol: str, start_ms: int, end_ms: int | None = None) -> list[Candle]:
         return parse_candles(self.get("/kline", symbol=symbol, interval="1h", start_time=start_ms, end_time=end_ms))

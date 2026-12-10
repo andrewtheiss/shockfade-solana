@@ -42,7 +42,9 @@ Moves ≥ 8 % are skipped on purpose (news, listings, delistings). Ranks are rec
 168 h *before* the day starts, so a coin cannot enter the band because of the shock being tested.
 
 Signal source is Hyperliquid's public candles (deep history, ranks need the whole universe); execution venue is
-Pacifica. Coins not listed on Pacifica are skipped.
+Pacifica. Live, the signal is only acted on for the *tradable universe* (`shockfade/universe.py`), rebuilt every hourly cycle:
+Hyperliquid perps that also have a Pacifica perp with an orderbook mode, a size the account can place (min/max order, lot and tick),
+leverage headroom, a sane price vs Hyperliquid, a spread under 40 bps and enough resting depth. Anything else is logged as `signal filtered`.
 
 ## Backtest results (real output, `results/`)
 

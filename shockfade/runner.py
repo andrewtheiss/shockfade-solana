@@ -8,7 +8,9 @@ One cycle (``run_once``), meant to run a few minutes after each UTC hour:
 1. read venue positions (the venue is the source of truth; the local state only remembers *when* we opened)
 2. close positions that have been open ``hold_h`` hours (reduce-only market order, full venue size)
 3. check the signal data is fresh (newest candle == the hour that just closed)
-4. for each shock on the latest closed hour, in time order: skip coins not listed on Pacifica, coins already held,
+3b. rebuild the tradable universe (``universe.py``: Pacifica perps that pass size/lot/tick/spread/depth checks, intersected
+   with Hyperliquid perps); signals on any other coin are dropped and logged as ``signal filtered``
+4. for each remaining shock on the latest closed hour, in time order: skip coins already held,
    and anything beyond ``max_positions``; size from ``usd_per_position``; open with an attached disaster stop
 5. save state
 Halts: kill file present, daily loss over ``daily_loss_halt_usd`` (entries only; exits always run).
@@ -27,6 +29,7 @@ from typing import Any
 
 from .data import DAY_MS, HOUR_MS, Candle
 from .signal import Params, Shock, latest_shocks
+from .universe import UniverseRules, build_universe, hl_prices_from_series
 from .venues.pacifica import PacificaClient, PacificaError, PacificaTrader
 from .venues.signing import AgentSigner
 
@@ -63,6 +66,9 @@ class Config:
     kill_file: str = "state/KILL"
     log_path: str = "state/orders.jsonl"
     candle_cache: str = "data/live_candles.json"
+    universe_path: str = "state/universe.json"
+    max_spread_bps: Decimal = Decimal("40")
+    depth_mult: Decimal = Decimal("5")
     live: bool = False
 
     @classmethod
@@ -79,10 +85,13 @@ class Config:
             slippage_percent=e("SHOCKFADE_SLIPPAGE_PERCENT", "0.5"),
             max_usd=Decimal(e("SHOCKFADE_MAX_USD", "50")),
             daily_loss_halt_usd=Decimal(e("SHOCKFADE_DAILY_LOSS_HALT_USD", "30")),
+            max_spread_bps=Decimal(e("SHOCKFADE_MAX_SPREAD_BPS", "40")),
+            depth_mult=Decimal(e("SHOCKFADE_DEPTH_MULT", "5")),
         )
         sd = e("SHOCKFADE_STATE_DIR")  # optional: keep testnet and mainnet state apart
         if sd:
             c.state_path, c.kill_file, c.log_path = f"{sd}/state.json", f"{sd}/KILL", f"{sd}/orders.jsonl"
+            c.universe_path = f"{sd}/universe.json"
         stop = e("SHOCKFADE_STOP_LOSS_PCT", "0.10")
         c.stop_loss_pct = Decimal(stop) if stop and Decimal(stop) > 0 else None
         c.live = live_flag and e("SHOCKFADE_LIVE") == "1"
@@ -178,6 +187,7 @@ def run_once(
         rep.notes.append(f"account equity unavailable ({exc}); daily-loss halt not evaluated")
 
     # 3-4. entries
+    uni = None
     if not halted:
         series = series_provider(now_ms)
         expected = (now_ms // HOUR_MS - 1) * HOUR_MS  # open time of the hour that just closed
@@ -185,17 +195,31 @@ def run_once(
         if newest != expected:
             rep.notes.append(f"signal data not fresh (newest candle {newest}, expected {expected}); no entries")
         else:
-            listed = client.perp_symbols()
+            # Tradable universe, rebuilt every cycle (hourly, and at startup) from Pacifica's live markets and books.
+            # Fail closed: if it cannot be built, no entries this cycle (exits above already ran).
+            try:
+                uni = build_universe(client, hl_prices_from_series(series, newest), UniverseRules(
+                    usd=cfg.usd_per_position, leverage=cfg.leverage, max_usd=cfg.max_usd,
+                    max_price_dev=Decimal("0.15") if cfg.is_mainnet else None,
+                    max_spread_bps=cfg.max_spread_bps, depth_mult=cfg.depth_mult))
+            except (PacificaError, KeyError, ValueError) as exc:
+                uni = None
+                rep.notes.append(f"tradable universe unavailable ({exc}); no entries this cycle")
+        if uni is not None:
+            trader._markets = uni.markets  # refresh cached lot/tick/min sizes so orders use current market rules
+            uni.save(cfg.universe_path, now_ms)
+            rep.notes.append(f"tradable universe: {len(uni.tradable)} coins ({' '.join(sorted(uni.tradable))})")
             marks = client.prices()
             done = {tuple(x) for x in state.signaled}
             slots = cfg.max_positions - len(venue) + len(rep.closed)
-            shocks: list[Shock] = latest_shocks(series, params)
+            all_shocks: list[Shock] = latest_shocks(series, params)
+            shocks = [s for s in all_shocks if s.coin in uni.tradable]
+            for s in all_shocks:
+                if s.coin not in uni.tradable:  # never traded; kept visible so the filter is auditable
+                    rep.notes.append(f"signal filtered: {s.coin} {s.side} z={s.z:.1f} - {uni.dropped.get(s.coin, 'not tradable')}")
             for s in shocks:
                 if (s.coin, s.t) in done:
                     rep.skipped.append((s.coin, "already acted on this signal"))
-                    continue
-                if s.coin not in listed:
-                    rep.skipped.append((s.coin, "not listed on Pacifica"))
                     continue
                 if s.coin in venue and s.coin not in rep.closed:
                     rep.skipped.append((s.coin, "position already open"))

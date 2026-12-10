@@ -31,8 +31,9 @@ def setup(tmp_path, listed=("C40",), live=False):
     http.routes["/info"] = [{"symbol": s, "tick_size": "0.01", "lot_size": "0.01", "max_leverage": 5, "min_order_size": "10",
                              "max_order_size": "1000000", "instrument_type": "perpetual"} for s in listed]
     http.routes["/info/prices"] = [{"symbol": s, "mark": "9.4"} for s in listed]
+    http.routes["/book"] = {"s": "X", "l": [[{"p": "9.39", "a": "1000", "n": 3}], [{"p": "9.41", "a": "1000", "n": 3}]]}
     http.routes["/positions"] = []
-    cfg = Config(account="MainWallet", state_path=str(tmp_path / "s.json"), kill_file=str(tmp_path / "KILL"),
+    cfg = Config(universe_path=str(tmp_path / "u.json"), account="MainWallet", state_path=str(tmp_path / "s.json"), kill_file=str(tmp_path / "KILL"),
                  log_path=str(tmp_path / "o.jsonl"), live=live)
     client = PacificaClient(cfg.api_url, transport=http)
     signer = AgentSigner(account="MainWallet", key=Ed25519PrivateKey.from_private_bytes(SEED))
@@ -70,7 +71,24 @@ def test_live_cycle_posts_orders(tmp_path):
 def test_unlisted_coin_is_skipped(tmp_path):
     cfg, client, trader, http = setup(tmp_path, listed=("OTHER",))
     rep = run_once(cfg, client, trader, lambda now: fresh_universe(), now_ms=NOW)
-    assert rep.opened == [] and ("C40", "not listed on Pacifica") in rep.skipped
+    assert rep.opened == [] and not http.posts()
+    assert any(n.startswith("signal filtered: C40") and "not listed on Pacifica" in n for n in rep.notes)
+    assert json.load(open(cfg.universe_path))["dropped"]["C40"] == "not listed on Pacifica"
+
+
+def test_untradable_coin_is_filtered_before_ordering(tmp_path):
+    cfg, client, trader, http = setup(tmp_path)
+    http.routes["/book"] = {"s": "C40", "l": [[{"p": "9.0", "a": "1000", "n": 3}], [{"p": "9.8", "a": "1000", "n": 3}]]}  # ~8 % spread
+    rep = run_once(cfg, client, trader, lambda now: fresh_universe(), now_ms=NOW)
+    assert rep.opened == [] and not http.posts() and not rep.skipped
+    assert any("signal filtered: C40" in n and "spread" in n for n in rep.notes)
+
+
+def test_universe_failure_fails_closed(tmp_path):
+    cfg, client, trader, http = setup(tmp_path, live=True)
+    del http.routes["/book"]  # Fake raises KeyError -> treated as no universe -> no entries
+    rep = run_once(cfg, client, trader, lambda now: fresh_universe(), now_ms=NOW)
+    assert rep.opened == [] and not http.posts()
 
 
 def test_stale_signal_data_blocks_entries(tmp_path):
